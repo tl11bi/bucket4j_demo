@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Demo API — Bucket4j Local Throttling
+  version: 0.0.1
+  description: |
+    Spring Boot demo showcasing request throttling with bucket4j-spring-boot-starter in local (in-process) mode.
+    Per-user rate limit is keyed by the `X-User-Id` header and defaults to 2 requests per minute.
+    Rate limiting is applied to all endpoints under `/api/` using URL-based filtering.
+    When the header is missing, behavior is configurable: either block or map to a fallback key.
+servers:
+  - url: http://localhost:8080
+    description: Local server
+tags:
+  - name: api
+    description: Demo endpoints
+paths:
+  /api/ping:
+    get:
+      tags: [api]
+      summary: Ping endpoint (Rate Limited)
+      description: |
+        Returns "pong". This endpoint is rate limited using URL-based filtering.
+        Limited to 2 requests per minute per X-User-Id header value.
+      operationId: ping
+      parameters:
+        - $ref: '#/components/parameters/XUserIdHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: pong
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/data:
+    get:
+      tags: [api]
+      summary: Demo data payload (Rate Limited)
+      description: |
+        Returns a simple JSON payload with the current time. This endpoint is rate limited using URL-based filtering.
+        Limited to 2 requests per minute per X-User-Id header value.
+      operationId: getData
+      parameters:
+        - $ref: '#/components/parameters/XUserIdHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  time:
+                    type: string
+                    format: date-time
+                  message:
+                    type: string
+                required: [time, message]
+                example:
+                  time: '2024-01-01T12:00:00Z'
+                  message: 'Hello from /api/data'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  parameters:
+    XUserIdHeader:
+      name: X-User-Id
+      in: header
+      required: false
+      description: |
+        Per-user rate limit key. All endpoints under /api/ are rate limited based on this header value.
+        If missing, requests are mapped to a fallback key 'ANON'.
+        Rate limit: 2 requests per minute per X-User-Id value.
+      schema:
+        type: string
+  responses:
+    TooManyRequests:
+      description: Too Many Requests — rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds (or HTTP-date) to wait before retrying.
+          schema:
+            type: string
+        X-RateLimit-Remaining:
+          description: Remaining tokens in the current window (header name may vary by config).
+          schema:
+            type: integer
+        X-RateLimit-Reset:
+          description: Approximate reset time (epoch seconds) or window boundary (header name may vary).
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          description: Maximum tokens per window (header name may vary).
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status:
+                type: integer
+                example: 429
+              error:
+                type: string
+                example: Too Many Requests
+              message:
+                type: string
+                example: Rate limit exceeded
+          example:
+            status: 429
+            error: Too Many Requests
+            message: Rate limit exceeded. Try again later.
+  securitySchemes:
+    XUserId:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: Used as the rate-limit key (not an authentication mechanism).
+

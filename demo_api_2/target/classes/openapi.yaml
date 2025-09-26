@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info:
+  title: Area Calculator API
+  version: 1.0.0
+  description: Simple API to calculate areas. Includes a naive rate limit example (20 req/min).
+servers:
+  - url: http://localhost:8081
+    description: Local development server
+paths:
+  /api/v1/area/rectangle:
+    post:
+      summary: Calculate area of a rectangle
+      description: Returns the area for the given rectangle dimensions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RectangleDimensionsV1'
+      responses:
+        '200':
+          description: Successful area calculation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AreaV1'
+        '400':
+          description: Bad request (invalid payload)
+        '429':
+          description: Too Many Requests - rate limit exceeded
+components:
+  schemas:
+    RectangleDimensionsV1:
+      type: object
+      required:
+        - length
+        - width
+      properties:
+        length:
+          type: number
+          format: double
+          example: 3.5
+        width:
+          type: number
+          format: double
+          example: 2.0
+    AreaV1:
+      type: object
+      properties:
+        shape:
+          type: string
+          example: rectangle
+        area:
+          type: number
+          format: double
+          example: 7.0

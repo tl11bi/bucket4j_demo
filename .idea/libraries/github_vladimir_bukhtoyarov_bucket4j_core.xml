@@ -1,0 +1,10 @@
+<component name="libraryTable">
+  <library name="github.vladimir.bukhtoyarov.bucket4j.core" type="repository">
+    <properties maven-id="com.github.vladimir-bukhtoyarov:bucket4j-core:8.0.1" />
+    <CLASSES>
+      <root url="jar://$MAVEN_REPOSITORY$/com/bucket4j/bucket4j-core/8.0.1/bucket4j-core-8.0.1.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>

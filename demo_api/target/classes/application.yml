@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: demo-api
+  cache:
+    cache-names:
+    - rate-limit-buckets
+    caffeine:
+      spec: maximumSize=100000,expireAfterAccess=3600s
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+# Demo toggles that feed into the Bucket4j config below
+demo:
+  rate-limit:
+    header-name: X-User-Id
+    # If true, block requests missing the header (401/429 as configured)
+    require-header: false
+    # Used only when require-header=false; missing header maps to this key
+    fallback-key: ANON
+    # When require-header=true, respond with this status if header is missing
+    missing-header-status: 401
+    # Paths to protect (used by the optional header-required filter)
+    protected-paths:
+      - /api/**
+
+# Springdoc OpenAPI configuration
+springdoc:
+  # The Swagger UI will be available at /swagger-ui.html
+  swagger-ui:
+    path: /swagger-ui.html
+  # The OpenAPI description will be available at /v3/api-docs
+  api-docs:
+    path: /v3/api-docs
+  # Use the existing openapi.yaml for the API definition
+  api-docs.static-locations: classpath:/openapi.yaml
+
+# Bucket4j configuration
+bucket4j:
+  enabled: true
+  filters:
+  - cache-name: rate-limit-buckets
+    url: /api/.*
+    strategy: first
+    http-response-body: "{ \"status\": 429, \"error\": \"Too Many Requests\", \"message\": \"You have exhausted your API Request Quota\" }"
+    rate-limits:
+    - cache-key: "getHeader('X-User-Id')"
+      execute-condition: "getHeader('X-User-Id') != null"
+      bandwidths:
+      - capacity: 2
+        time: 1
+        unit: minutes
+    - cache-key: "getRemoteAddr()"
+      bandwidths:
+      - capacity: 2
+        time: 1
+        unit: minutes
