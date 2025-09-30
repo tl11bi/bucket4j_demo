@@ -2,6 +2,82 @@
 
 This repository contains two Spring Boot applications demonstrating different approaches to implementing rate limiting with Bucket4j.
 
+## What is Bucket4j
+
+### Token Bucket
+
+
+**What Bucket4j Implements**
+
+Bucket4j is a token-bucket rate limiter:
+
+- A bucket holds up to **C** tokens (capacity).
+- Each action consumes **k** tokens (usually `k = 1`).
+- Tokens refill over time at a configured rate **R**.
+- If there aren’t enough tokens, the action is denied (or you can wait).
+
+![alt text](image.png)
+
+**Token formula:**
+
+At time `t`, the bucket has:
+
+```
+tokens(t) = min(C, tokens(t₀) + R * (t - t₀))
+```
+
+## How To
+
+### Bucket4j refill policy
+
+| Refill method  | How you configure it                | How tokens come back                  | Typical effect                         | Good for                          |
+| -------------- | ----------------------------------- | ------------------------------------- | -------------------------------------- | --------------------------------- |
+| **Greedy**     | `Refill.greedy(tokens, period)`     | Continuously over time (smooth)       | Prevents bursts; spreads load          | Public APIs, steady traffic       |
+| **Intervally** | `Refill.intervally(tokens, period)` | All at once at the end of each period | Windowed bursts, simple “N per window” | Batchy traffic, cron-like windows |
+
+
+| Backend type                         | Bucket4j module(s)                                                                                               | Global? | Notes / when to use                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| **Redis**                            | `bucket4j-redis-redisson`, `bucket4j-redis-lettuce`, `bucket4j-redis-jedis`                                      | ✅       | Most popular. Low latency, easy to scale. Pick the client you already use (Redisson is feature-rich).  |
+| **Hazelcast**                        | `bucket4j-hazelcast-all`                                                                                         | ✅       | In-memory data grid; great if you already run Hazelcast for clustering.                                |
+| **Infinispan**                       | `bucket4j-infinispan-all`                                                                                        | ✅       | Similar to Hazelcast; JVM cluster cache.                                                               |
+| **Apache Ignite**                    | `bucket4j-ignite`                                                                                                | ✅       | Distributed in-memory store with SQL options.                                                          |
+| **JCache (JSR-107)**                 | `bucket4j-jcache`                                                                                                | ✅       | Works with any JCache provider (Ehcache 3, Hazelcast, Infinispan, Coherence). Lets you swap providers. |
+| **Oracle Coherence**                 | `bucket4j-coherence`                                                                                             | ✅       | If you’re on Coherence clusters.                                                                       |
+| **Relational DBs (JDBC)**            | `bucket4j-postgresql`, `bucket4j-mysql`, `bucket4j-mariadb`, `bucket4j-oracle`, `bucket4j-mssql`, `bucket4j-db2` | ✅       | Strong persistence and durability; higher latency than caches. Good when Redis/IMDG isn’t allowed.     |
+| **MongoDB**                          | `bucket4j-mongodb`                                                                                               | ✅       | NoSQL option; easy ops if you already run Mongo.                                                       |
+| **Caffeine (local cache)**           | `bucket4j-caffeine`                                                                                              | ❌       | **Not global**—per-JVM only. Good for single-node or demo/local limits.                                |
+| **Ehcache (local unless clustered)** | `bucket4j-ehcache`                                                                                               | ⚠️      | Global only if you run it in a clustered/replicated setup via a JCache provider.                       |
+
+
+
+### Sample Demo code
+
+
+```java
+import io.github.bucket4j.*;
+import java.time.Duration;
+
+public class Demo {
+  public static void main(String[] args) {
+    // 5 ops / 10s, smooth refill
+    Bucket bucket = Bucket4j.builder()
+        .addLimit(Bandwidth.classic(5, Refill.greedy(5, Duration.ofSeconds(10))))
+        .build();
+
+    for (int i = 1; i <= 10; i++) {
+      if (bucket.tryConsume(1)) {
+        System.out.println("Request " + i + " allowed");
+      } else {
+        System.out.println("Request " + i + " throttled");
+      }
+    }
+  }
+}
+
+```
+
+
 ## Projects Overview
 
 ### demo_api - Configuration-Based Rate Limiting
@@ -9,6 +85,21 @@ This repository contains two Spring Boot applications demonstrating different ap
 - **Port**: 8080
 - **Rate Limiting**: Header-based (X-User-Id) with 2 requests per minute
 - **Cache**: Caffeine with Spring Cache abstraction
+
+#### Video Demo for Demo App 1
+
+[![Watch the demo](https://img.youtube.com/vi/HAUNFSQoMoI/0.jpg)](https://www.youtube.com/watch?v=HAUNFSQoMoI)
+
+*Click the image above to watch the video demo on YouTube.*
+
+
+#### Video Demo for Demo App 2
+
+
+
+[![Watch the demo](https://img.youtube.com/vi/ATXZZYpCknw/0.jpg)](https://www.youtube.com/watch?v=ATXZZYpCknw)
+
+*Click the image above to watch the video demo on YouTube.*
 
 ### demo_api_2 - Code-Based Rate Limiting  
 - **Approach**: Direct `bucket4j-core` implementation in controller
